@@ -17,7 +17,10 @@ module CodConfirm
     config.middleware.use RedirectMiddleware
     config.load_defaults 6.0
     # config.middleware.use I18n::JS::Middleware
-    config.middleware.insert_after ActionDispatch::Static, Rack::Deflater
+    # Only insert Rack::Deflater after Static middleware when static file serving is enabled
+    if config.public_file_server.enabled != false
+      config.middleware.insert_after ActionDispatch::Static, Rack::Deflater
+    end
     config.active_job.queue_adapter = :sidekiq
 
     # config.assets.configure do |env|
