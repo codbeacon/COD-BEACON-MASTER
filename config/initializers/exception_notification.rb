@@ -19,13 +19,15 @@ ExceptionNotification.configure do |config|
   # Notifiers =================================================================
 
   # Email notifier sends notifications by email.
-  config.add_notifier :slack, {
-    webhook_url: ENV['SLACK_WEBHOOK'],
-    channel: "##{ENV['SLACK_CHANNEL']}-exceptions",
-    additional_parameters: {
-      mrkdwn: true
+  if ENV['SLACK_WEBHOOK'].present?
+    config.add_notifier :slack, {
+      webhook_url: ENV['SLACK_WEBHOOK'],
+      channel: "##{ENV['SLACK_CHANNEL']}-exceptions",
+      additional_parameters: {
+        mrkdwn: true
+      }
     }
-  }
+  end
 
   config.error_grouping = true
   config.error_grouping_period = 10.minutes
