@@ -32,16 +32,45 @@ RUN yarn install --frozen-lockfile --production
 COPY . .
 
 # ============================================================
-# SKIP asset compilation during Docker build.
-# Assets will be compiled at container startup via entrypoint.
-# This avoids all Rails environment boot issues during build.
+# BUILD-PHASE ASSET COMPILATION
+# Set ALL required ENV vars so initializers don't crash.
+# SKIP_ACTIVE_RECORD_EAGER_LOAD skips active_model_cachers.
+# These values are ONLY for build - Railway injects real values at runtime.
 # ============================================================
+ENV RAILS_ENV=production \
+    NODE_ENV=production \
+    RAILS_SERVE_STATIC_FILES=true \
+    SKIP_ACTIVE_RECORD_EAGER_LOAD=true \
+    SECRET_KEY_BASE=build-phase-dummy-key-not-used-at-runtime-abcdef1234567890 \
+    SHOPIFY_API_KEY=905b9822f2a20aac6da537517148dea3 \
+    SHOPIFY_API_SECRET=dummy_build_secret \
+    DATABASE_URL=postgresql://postgres:KJLwqoMyXAWQLXkDrwfmFAfuWJHJjoti@turntable.proxy.rlwy.net:43832/railway \
+    REDIS_URL=redis://default:zljEkhNYZvZbSRlXEaDtvlWvFkyTwnKr@switchback.proxy.rlwy.net:33816 \
+    SLACK_WEBHOOK=https://hooks.slack.com/services/placeholder \
+    SLACK_CHANNEL=general \
+    SLACK_USERNAME=bot \
+    APP_HOST=web-production-0b8c.up.railway.app \
+    NODE_OPTIONS=--max-old-space-size=2048
+
+# Compile webpacker (JS/React bundles) then sprockets assets
+RUN bundle exec rails webpacker:compile && \
+    bundle exec rails assets:precompile
+
+# ============================================================
+# UNSET build-only vars so runtime uses real ENV from Railway
+# ============================================================
+ENV SKIP_ACTIVE_RECORD_EAGER_LOAD="" \
+    SECRET_KEY_BASE="" \
+    SHOPIFY_API_KEY="" \
+    SHOPIFY_API_SECRET="" \
+    DATABASE_URL="" \
+    REDIS_URL="" \
+    SLACK_WEBHOOK="" \
+    SLACK_CHANNEL="" \
+    SLACK_USERNAME="" \
+    APP_HOST="" \
+    NODE_OPTIONS=""
 
 EXPOSE 3000
 
-# Copy and use entrypoint script for runtime compilation
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
-
-ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["bundle", "exec", "puma", "-C", "config/puma.rb"]
