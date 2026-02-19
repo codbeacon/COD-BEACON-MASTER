@@ -13,13 +13,13 @@ RUN apt-get update -qq && \
       shared-mime-info \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 16.x via binary (.tar.gz to avoid xz dependency) and Yarn
+# Install Node.js 16.x via binary and Yarn
 RUN curl -fsSL https://nodejs.org/dist/v16.20.2/node-v16.20.2-linux-x64.tar.gz | tar -xz -C /usr/local --strip-components=1 && \
     npm install -g yarn
 
 WORKDIR /app
 
-# Install Ruby gems (no --deployment to avoid vendor/bundle issues)
+# Install Ruby gems
 COPY Gemfile Gemfile.lock ./
 RUN bundle config set --local without 'development test' && \
     bundle install --jobs 4 --retry 3
@@ -32,35 +32,16 @@ RUN yarn install --frozen-lockfile --production
 COPY . .
 
 # ============================================================
-# BUILD-PHASE ASSET COMPILATION
-# SKIP_ACTIVE_RECORD_EAGER_LOAD prevents active_model_cachers
-# in Shop model from connecting to DB during eager_load.
+# SKIP asset compilation during Docker build.
+# Assets will be compiled at container startup via entrypoint.
+# This avoids all Rails environment boot issues during build.
 # ============================================================
-ENV RAILS_ENV=production \
-    NODE_ENV=production \
-    SKIP_ACTIVE_RECORD_EAGER_LOAD=true \
-    SECRET_KEY_BASE=build-phase-dummy-key-not-used-at-runtime-abcdef1234567890 \
-    SHOPIFY_API_KEY=905b9822f2a20aac6da537517148dea3 \
-    DATABASE_URL=postgresql://postgres:KJLwqoMyXAWQLXkDrwfmFAfuWJHJjoti@turntable.proxy.rlwy.net:43832/railway \
-    REDIS_URL=redis://default:zljEkhNYZvZbSRlXEaDtvlWvFkyTwnKr@switchback.proxy.rlwy.net:33816 \
-    RAILS_SERVE_STATIC_FILES=true
-
-# Compile webpacker (JS/React bundles)
-RUN bundle exec rails webpacker:compile
-
-# Compile sprockets assets (CSS/images)
-RUN bundle exec rails assets:precompile
-
-# ============================================================
-# UNSET build-only vars so runtime uses real ENV from Railway
-# ============================================================
-ENV SKIP_ACTIVE_RECORD_EAGER_LOAD="" \
-    SECRET_KEY_BASE="" \
-    SHOPIFY_API_KEY="" \
-    DATABASE_URL="" \
-    REDIS_URL=""
 
 EXPOSE 3000
 
-# Default: run Puma web server (Railway overrides via service start command)
+# Copy and use entrypoint script for runtime compilation
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["bundle", "exec", "puma", "-C", "config/puma.rb"]
