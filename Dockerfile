@@ -52,6 +52,9 @@ ENV RAILS_ENV=production \
     APP_HOST=web-production-0b8c.up.railway.app \
     NODE_OPTIONS=--max-old-space-size=2048
 
+# Clear bootsnap cache to ensure fresh eager loading
+RUN rm -rf tmp/cache/bootsnap*
+
 # Compile webpacker (JS/React bundles) then sprockets assets
 RUN bundle exec rails webpacker:compile && \
     bundle exec rails assets:precompile
